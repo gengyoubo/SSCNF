@@ -1,6 +1,8 @@
 package github.com.gengyoubo.sscnf.power;
 
 import com.google.gson.JsonObject;
+import net.minecraft.world.entity.EntityAttachment;
+import net.minecraft.world.entity.EntityAttachments;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
@@ -62,9 +64,23 @@ public final class CrawlingScaleService {
         // active/inactive scale when that Power is installed.
         float hitboxHeightScale = crawlingPower(player) == null
                 ? conditionalEyeScale(player, form.hitboxHeightScale()) : heightScale(player);
-        return EntityDimensions.scalable(
+        float bodyHeightScale = conditionalScale(player, form.heightScale());
+        return withSeat(EntityDimensions.scalable(
                 base.width() * formScale * form.hitboxWidthScale(),
-                base.height() * conditionalScale(player, form.heightScale()) * hitboxHeightScale);
+                base.height() * bodyHeightScale * hitboxHeightScale), pose, bodyHeightScale);
+    }
+
+    /**
+     * New dimensions put the seat at the feet, which leaves a riding player floating above it.
+     * Vanilla seats standing and crouching players 0.6 blocks up; that point follows the drawn
+     * body, so it takes the form's height scale but not the hitbox-only scales.
+     */
+    static EntityDimensions withSeat(EntityDimensions dimensions, Pose pose, float bodyHeightScale) {
+        return switch (pose) {
+            case SWIMMING, FALL_FLYING, SPIN_ATTACK, SLEEPING, DYING -> dimensions;
+            default -> dimensions.withAttachments(EntityAttachments.builder().attach(EntityAttachment.VEHICLE,
+                    Player.DEFAULT_VEHICLE_ATTACHMENT.scale(bodyHeightScale)));
+        };
     }
 
     private static EntityDimensions vanillaPlayerDimensions(Pose pose) {
