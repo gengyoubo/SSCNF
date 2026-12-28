@@ -96,6 +96,7 @@ MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
     }
 
     public static void applyStartCursedMoonEffect(ServerPlayer player) {
+        if (player.isSpectator()) return;
         SscApi.currentForm(player).ifPresent(data -> {
             if (data.isCursedMoonApplied()) {
                 return;

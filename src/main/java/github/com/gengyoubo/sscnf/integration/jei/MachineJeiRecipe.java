@@ -9,14 +9,14 @@ import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeManager;
 import github.com.gengyoubo.sscnf.recipe.altar.AltarRecipe;
 import github.com.gengyoubo.sscnf.recipe.altar.AltarShapedRecipe;
-import github.com.gengyoubo.sscnf.recipe.altar.AltarShapelessRecipe;
 
 import java.util.Comparator;
 import java.util.List;
 
 /** JEI presentation data for the altar custom recipe types. */
 public record MachineJeiRecipe(ResourceLocation id, List<Ingredient> grid, Ingredient catalyst,
-                               ItemStack output, int recipeTime, int fuelCost) {
+                               ItemStack output, int recipeTime, int fuelCost,
+                               ResourceLocation requiredAdvancement) {
     public static List<MachineJeiRecipe> load(net.minecraft.world.item.crafting.RecipeManager recipes,
                                               net.minecraft.core.HolderLookup.Provider registries) {
         return recipes.getRecipes().stream()
@@ -34,11 +34,11 @@ public record MachineJeiRecipe(ResourceLocation id, List<Ingredient> grid, Ingre
                     grid.set(x + y * 3, shaped.ingredientAt(x, y));
                 }
             }
-        } else if (recipe instanceof AltarShapelessRecipe shapeless) {
-            for (int i = 0; i < shapeless.getIngredients().size(); i++) grid.set(i, shapeless.getIngredients().get(i));
+        } else {
+            for (int i = 0; i < recipe.getIngredients().size(); i++) grid.set(i, recipe.getIngredients().get(i));
         }
         return new MachineJeiRecipe(id, List.copyOf(grid), recipe.getCatalyst(),
                 recipe.getResultItem(registries), recipe.getRecipeTime(),
-                recipe.getTotalFuelCost() >= 0 ? recipe.getTotalFuelCost() : recipe.getFuelCost() * recipe.getRecipeTime());
+                recipe.totalFuelUsage(), recipe.getRequiredAdvancement());
     }
 }

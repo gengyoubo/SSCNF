@@ -14,6 +14,12 @@ public interface AltarRecipe extends Recipe<AltarInput> {
         return (int) (((long) (progress + 1) * total / getRecipeTime())
                 - ((long) progress * total / getRecipeTime()));
     }
+    /** Every fuel unit one craft burns, whichever way the recipe states it. */
+    default int totalFuelUsage() {
+        return getTotalFuelCost() >= 0 ? getTotalFuelCost() : getFuelCost() * getRecipeTime();
+    }
+    /** Advancement the last user must have, or null. */
+    default net.minecraft.resources.ResourceLocation getRequiredAdvancement() { return null; }
     Ingredient getCatalyst();
     boolean canCraft(net.minecraft.world.entity.player.Player player);
 }

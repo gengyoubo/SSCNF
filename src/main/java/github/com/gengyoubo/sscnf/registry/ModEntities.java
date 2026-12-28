@@ -18,6 +18,7 @@ import github.com.gengyoubo.sscnf.entity.WebBulletEntity;
 import github.com.gengyoubo.sscnf.entity.AnubisWolfMinionEntity;
 import github.com.gengyoubo.sscnf.entity.TransformativeAxolotlEntity;
 import github.com.gengyoubo.sscnf.entity.TransformativeBatEntity;
+import github.com.gengyoubo.sscnf.entity.TransformativeDeerEntity;
 import github.com.gengyoubo.sscnf.entity.TransformativeOcelotEntity;
 import github.com.gengyoubo.sscnf.entity.TransformativeSpiderEntity;
 import github.com.gengyoubo.sscnf.entity.TransformativeWolfEntity;
@@ -48,6 +49,8 @@ public final class ModEntities {
             () -> EntityType.Builder.of(TransformativeSpiderEntity::new, MobCategory.MONSTER).sized(0.7F, 0.45F).build("transformative_spider"));
     public static final java.util.function.Supplier<EntityType<TransformativeWolfEntity>> TRANSFORMATIVE_WOLF = ENTITIES.register("transformative_wolf",
             () -> EntityType.Builder.of(TransformativeWolfEntity::new, MobCategory.CREATURE).sized(0.6F, 0.85F).build("transformative_wolf"));
+    public static final java.util.function.Supplier<EntityType<TransformativeDeerEntity>> TRANSFORMATIVE_DEER = ENTITIES.register("t_deer",
+            () -> EntityType.Builder.of(TransformativeDeerEntity::new, MobCategory.CREATURE).sized(0.7F, 1.4F).build("t_deer"));
 
     @SubscribeEvent
     public static void registerAttributes(EntityAttributeCreationEvent event) {
@@ -58,6 +61,7 @@ public final class ModEntities {
         event.put(TRANSFORMATIVE_OCELOT.get(), TransformativeOcelotEntity.createAttributes().build());
         event.put(TRANSFORMATIVE_SPIDER.get(), TransformativeSpiderEntity.createAttributes().build());
         event.put(TRANSFORMATIVE_WOLF.get(), TransformativeWolfEntity.createAttributes().build());
+        event.put(TRANSFORMATIVE_DEER.get(), TransformativeDeerEntity.createAttributes().build());
     }
 
     private ModEntities() {

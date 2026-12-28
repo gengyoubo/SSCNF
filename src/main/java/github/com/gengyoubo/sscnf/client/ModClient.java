@@ -51,6 +51,8 @@ public final class ModClient {
         event.registerEntityRenderer(ModEntities.TRANSFORMATIVE_SPIDER.get(),
                 github.com.gengyoubo.sscnf.client.render.TransformativeMobRenderers.Spider::new);
         event.registerEntityRenderer(ModEntities.TRANSFORMATIVE_WOLF.get(), WolfRenderer::new);
+        event.registerEntityRenderer(ModEntities.TRANSFORMATIVE_DEER.get(),
+                github.com.gengyoubo.sscnf.client.render.TransformativeDeerRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.FORM_ATTUNER.get(), FormAttunerBeamRenderer::new);
     }
 

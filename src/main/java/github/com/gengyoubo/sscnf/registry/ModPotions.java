@@ -15,6 +15,8 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import github.com.gengyoubo.sscnf.ShapeShifterCurseNeoForge;
 import github.com.gengyoubo.sscnf.power.TransformativeEffectService;
 
+import java.util.List;
+
 /** Forge registration and brewing paths corresponding to Fabric RegCustomPotions. */
 @net.neoforged.fml.common.EventBusSubscriber(modid = ShapeShifterCurseNeoForge.MOD_ID)
 public final class ModPotions {
@@ -29,6 +31,7 @@ public final class ModPotions {
     public static final DeferredHolder<Potion, ? extends Potion> TO_SNOW_FOX = transformativePotion("to_snow_fox_0_potion", ModEffects.TO_SNOW_FOX);
     public static final DeferredHolder<Potion, ? extends Potion> TO_ANUBIS_WOLF = transformativePotion("to_anubis_wolf_0_potion", ModEffects.TO_ANUBIS_WOLF);
     public static final DeferredHolder<Potion, ? extends Potion> TO_SPIDER = transformativePotion("to_spider_0_potion", ModEffects.TO_SPIDER);
+    public static final DeferredHolder<Potion, ? extends Potion> TO_SIKA_DEER = transformativePotion("to_sika_deer_0_potion", ModEffects.TO_SIKA_DEER);
     public static final DeferredHolder<Potion, ? extends Potion> TO_ALLAY = transformativePotion("to_allay_sp_potion", ModEffects.TO_ALLAY);
     public static final DeferredHolder<Potion, ? extends Potion> TO_FERAL_CAT = transformativePotion("to_feral_cat_sp_potion", ModEffects.TO_FERAL_CAT);
     public static final DeferredHolder<Potion, ? extends Potion> FEED = effectPotion("feed_potion", ModEffects.FEED);
@@ -52,15 +55,34 @@ public final class ModPotions {
         add(builder, MOONDUST, Items.CHICKEN, TO_OCELOT);
         add(builder, MOONDUST, ModItems.ECTOPLASM_RAG.get(), TO_ANUBIS_WOLF);
         add(builder, MOONDUST, ModItems.SILK_DEW.get(), TO_SPIDER);
+        add(builder, MOONDUST, Items.SHORT_GRASS, TO_SIKA_DEER);
         add(builder, TO_FAMILIAR_FOX, Items.GOLD_NUGGET, TO_SNOW_FOX);
         add(builder, MOONDUST, Items.AMETHYST_SHARD, TO_ALLAY);
         add(builder, MOONDUST, Items.COD_BUCKET, TO_FERAL_CAT);
     }
 
     private static void add(net.minecraft.world.item.alchemy.PotionBrewing.Builder builder, net.minecraft.core.Holder<Potion> input, net.minecraft.world.item.Item ingredient, net.minecraft.core.Holder<Potion> output) {
-        builder.addRecipe(new BrewingRecipe(
-                Ingredient.of(PotionComponents.setPotion(new ItemStack(Items.POTION), input)),
-                Ingredient.of(ingredient), PotionComponents.setPotion(new ItemStack(Items.POTION), output)));
+        // Like vanilla potion mixes, the brew keeps its container (drinkable, splash or lingering).
+        for (var container : java.util.List.of(Items.POTION, Items.SPLASH_POTION, Items.LINGERING_POTION)) {
+            builder.addRecipe(new PotionMixRecipe(PotionComponents.setPotion(new ItemStack(container), input), input,
+                    Ingredient.of(ingredient), PotionComponents.setPotion(new ItemStack(container), output)));
+        }
+    }
+
+    /** Ingredient.of(stack) ignores components, so the base potion has to be compared separately. */
+    private static final class PotionMixRecipe extends BrewingRecipe {
+        private final net.minecraft.core.Holder<Potion> inputPotion;
+
+        private PotionMixRecipe(ItemStack input, net.minecraft.core.Holder<Potion> inputPotion, Ingredient ingredient, ItemStack output) {
+            super(Ingredient.of(input), ingredient, output);
+            this.inputPotion = inputPotion;
+        }
+
+        @Override
+        public boolean isInput(ItemStack stack) {
+            return super.isInput(stack) && stack.getOrDefault(net.minecraft.core.component.DataComponents.POTION_CONTENTS,
+                    net.minecraft.world.item.alchemy.PotionContents.EMPTY).is(inputPotion);
+        }
     }
 
     private ModPotions() {}

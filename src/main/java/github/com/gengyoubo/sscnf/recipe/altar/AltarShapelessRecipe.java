@@ -26,6 +26,7 @@ public class AltarShapelessRecipe implements AltarRecipe {
     private final int fuelCost;
     private final int totalFuelCost;
     private final ResourceLocation requireAdvancement;
+    private final ComponentTransfer transfer;
 
     public AltarShapelessRecipe(ResourceLocation id, ItemStack result, NonNullList<Ingredient> ingredients, Ingredient catalyst, int recipeTime, int fuelCost, ResourceLocation requireAdvancement) {
         this.id = id;
@@ -36,12 +37,14 @@ public class AltarShapelessRecipe implements AltarRecipe {
         this.fuelCost = fuelCost;
         this.totalFuelCost = -1;
         this.requireAdvancement = requireAdvancement;
+        this.transfer = null;
     }
 
     @Override public int getRecipeTime() { return recipeTime; }
     @Override public int getFuelCost() { return fuelCost; }
     @Override public int getTotalFuelCost() { return totalFuelCost; }
     @Override public Ingredient getCatalyst() { return catalyst; }
+    @Override public ResourceLocation getRequiredAdvancement() { return requireAdvancement; }
 
     @Override
     public boolean canCraft(Player player) {
@@ -61,18 +64,27 @@ public class AltarShapelessRecipe implements AltarRecipe {
             ItemStack catStack = inv.getItem(9);
             if (!catalyst.test(catStack)) return false;
         }
+        return assign(inv) != null;
+    }
+
+    /** Matches every occupied grid slot to an ingredient: the slot of each ingredient, or null if they don't fit. */
+    private int[] assign(AltarInput inv) {
         java.util.List<ItemStack> inputs = new java.util.ArrayList<>();
+        java.util.List<Integer> slots = new java.util.ArrayList<>();
         for (int i = 0; i < 9; i++) {
-            ItemStack s = inv.getItem(i);
-            if (!s.isEmpty()) inputs.add(s);
+            ItemStack stack = inv.getItem(i);
+            if (stack.isEmpty()) continue;
+            inputs.add(stack);
+            slots.add(i);
         }
-        if (inputs.size() != ingredients.size()) return false;
+        if (inputs.size() != ingredients.size()) return null;
         int[] ingredientInput = new int[ingredients.size()];
         java.util.Arrays.fill(ingredientInput, -1);
         for (int i = 0; i < inputs.size(); i++) {
-            if (!matchInput(inputs, i, ingredientInput, new boolean[ingredients.size()])) return false;
+            if (!matchInput(inputs, i, ingredientInput, new boolean[ingredients.size()])) return null;
         }
-        return true;
+        for (int i = 0; i < ingredientInput.length; i++) ingredientInput[i] = slots.get(ingredientInput[i]);
+        return ingredientInput;
     }
 
     private boolean matchInput(java.util.List<ItemStack> inputs, int index, int[] ingredientInput, boolean[] visited) {
@@ -91,7 +103,13 @@ public class AltarShapelessRecipe implements AltarRecipe {
     // Fabric uses StackedContents helper via RecipeMatcher, we simplify by using shapeless check
     @Override public boolean canCraftInDimensions(int w, int h) { return w * h >= ingredients.size(); }
 
-    @Override public ItemStack assemble(AltarInput inv, net.minecraft.core.HolderLookup.Provider access) { return result.copy(); }
+    @Override
+    public ItemStack assemble(AltarInput inv, net.minecraft.core.HolderLookup.Provider access) {
+        ItemStack output = result.copy();
+        int[] slots = transfer == null ? null : assign(inv);
+        if (slots != null) transfer.apply(inv.getItem(slots[transfer.ingredient()]), output);
+        return output;
+    }
     @Override public ItemStack getResultItem(net.minecraft.core.HolderLookup.Provider access) { return result.copy(); }
     public ResourceLocation getId() { return id; }
     @Override public RecipeSerializer<?> getSerializer() { return ModRecipeSerializers.ALTAR_SHAPELESS.get(); }
@@ -99,10 +117,12 @@ public class AltarShapelessRecipe implements AltarRecipe {
 
     public NonNullList<Ingredient> getIngredients() { return ingredients; }
 
-    private AltarShapelessRecipe(java.util.List<Ingredient> ingredients, ItemStack result, java.util.Optional<Ingredient> catalyst, int time, int fuel, java.util.Optional<Integer> moondust, java.util.Optional<ResourceLocation> advancement) {
+    private AltarShapelessRecipe(java.util.List<Ingredient> ingredients, ItemStack result, java.util.Optional<Ingredient> catalyst, int time, int fuel, java.util.Optional<Integer> moondust, java.util.Optional<ResourceLocation> advancement, java.util.Optional<ComponentTransfer> transfer) {
         this.id = ResourceLocation.parse("shape-shifter-curse:altar"); this.ingredients = NonNullList.create(); this.ingredients.addAll(ingredients);
         if (ingredients.isEmpty() || ingredients.size() > 9) throw new IllegalArgumentException("Altar requires 1 to 9 ingredients");
         this.result = result; this.catalyst = catalyst.orElse(Ingredient.EMPTY); this.recipeTime = time; this.fuelCost = fuel; this.totalFuelCost = moondust.map(n -> n * 800).orElse(-1); this.requireAdvancement = advancement.orElse(null);
+        this.transfer = transfer.orElse(null);
+        if (this.transfer != null && this.transfer.ingredient() >= this.ingredients.size()) throw new IllegalArgumentException("transfer_components.index is out of range: " + this.transfer.ingredient());
     }
     public static final class Serializer implements RecipeSerializer<AltarShapelessRecipe> {
         private static final com.mojang.serialization.MapCodec<AltarShapelessRecipe> CODEC = com.mojang.serialization.codecs.RecordCodecBuilder.mapCodec(instance -> instance.group(
@@ -112,7 +132,8 @@ public class AltarShapelessRecipe implements AltarRecipe {
             com.mojang.serialization.Codec.intRange(1, Integer.MAX_VALUE).optionalFieldOf("time", 200).forGetter(r -> r.recipeTime),
             com.mojang.serialization.Codec.intRange(0, Integer.MAX_VALUE).optionalFieldOf("fuel_cost", 1).forGetter(r -> r.fuelCost),
             com.mojang.serialization.Codec.intRange(0, Integer.MAX_VALUE / 800).optionalFieldOf("moondust_cost").forGetter(r -> r.totalFuelCost < 0 ? java.util.Optional.empty() : java.util.Optional.of(r.totalFuelCost / 800)),
-            ResourceLocation.CODEC.optionalFieldOf("require_advancement").forGetter(r -> java.util.Optional.ofNullable(r.requireAdvancement))
+            ResourceLocation.CODEC.optionalFieldOf("require_advancement").forGetter(r -> java.util.Optional.ofNullable(r.requireAdvancement)),
+            ComponentTransfer.CODEC.optionalFieldOf("transfer_components").forGetter(r -> java.util.Optional.ofNullable(r.transfer))
         ).apply(instance, AltarShapelessRecipe::new));
         @Override public com.mojang.serialization.MapCodec<AltarShapelessRecipe> codec() { return CODEC; }
         @Override public net.minecraft.network.codec.StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, AltarShapelessRecipe> streamCodec() { return net.minecraft.network.codec.ByteBufCodecs.fromCodecWithRegistries(CODEC.codec()); }

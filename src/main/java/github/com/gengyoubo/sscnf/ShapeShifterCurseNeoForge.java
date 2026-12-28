@@ -49,6 +49,7 @@ public final class ShapeShifterCurseNeoForge {
         ModMenuTypes.MENUS.register(modBus);
         ModRecipeSerializers.SERIALIZERS.register(modBus);
         ModRecipeSerializers.TYPES.register(modBus);
+        ModRecipeSerializers.INGREDIENTS.register(modBus);
         ModEffects.EFFECTS.register(modBus);
         ModPotions.POTIONS.register(modBus);
         github.com.gengyoubo.sscnf.registry.ModSounds.SOUNDS.register(modBus);

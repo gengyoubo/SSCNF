@@ -33,7 +33,18 @@ public final class PlayerFormData implements github.com.gengyoubo.sscnf.api.Play
     private static final String MANA_POOLS_KEY = "ManaPools";
     private static final String ITEM_STORES_KEY = "ItemStores";
 
+    private static final String POWER_RESOURCES_KEY = "PowerResources";
+    private static final String SEEN_DEER_RESONANCE_KEY = "SeenDeerResonance";
+
+    private boolean seenDeerResonance;
     private boolean initialFormPending = true;
+
+    /** Returns true the first time a deer spirit resonates with this player. */
+    public boolean markDeerResonance() {
+        boolean first = !seenDeerResonance;
+        seenDeerResonance = true;
+        return first;
+    }
 
     public boolean takeInitialFormPending() {
         boolean pending = initialFormPending;
@@ -57,6 +68,10 @@ public final class PlayerFormData implements github.com.gengyoubo.sscnf.api.Play
     private int transformativeEffectTicks;
     private final Set<ResourceLocation> unlockedPerks = new LinkedHashSet<>();
     private final Map<String, Float> manaPools = new LinkedHashMap<>();
+    private final Map<String, Double> powerResources = new LinkedHashMap<>();
+    public Map<String, Double> powerResources() { return java.util.Collections.unmodifiableMap(powerResources); }
+    public void setPowerResource(String id, double value) { powerResources.put(id, value); }
+    public void clearPowerResources() { powerResources.clear(); }
     private CompoundTag itemStores = new CompoundTag();
 
     @Override
@@ -206,6 +221,11 @@ public final class PlayerFormData implements github.com.gengyoubo.sscnf.api.Play
         manaPools.clear();
         manaPools.putAll(other.getManaPools());
         setItemStores(other.getItemStores());
+        powerResources.clear();
+        if (other instanceof PlayerFormData actual) {
+            powerResources.putAll(actual.powerResources);
+            seenDeerResonance = actual.seenDeerResonance;
+        }
     }
 
     @Override
@@ -238,12 +258,22 @@ public final class PlayerFormData implements github.com.gengyoubo.sscnf.api.Play
         manaPools.forEach(mana::putFloat);
         tag.put(MANA_POOLS_KEY, mana);
         tag.put(ITEM_STORES_KEY, itemStores.copy());
+        CompoundTag resources = new CompoundTag();
+        powerResources.forEach(resources::putDouble);
+        tag.put(POWER_RESOURCES_KEY, resources);
+        tag.putBoolean(SEEN_DEER_RESONANCE_KEY, seenDeerResonance);
         return tag;
     }
 
     @Override
     public void deserializeNBT(CompoundTag tag) {
         initialFormPending = false;
+        seenDeerResonance = tag.getBoolean(SEEN_DEER_RESONANCE_KEY);
+        powerResources.clear();
+        if (tag.contains(POWER_RESOURCES_KEY, Tag.TAG_COMPOUND)) {
+            CompoundTag resources = tag.getCompound(POWER_RESOURCES_KEY);
+            for (String id : resources.getAllKeys()) powerResources.put(id, resources.getDouble(id));
+        }
         if (tag.contains(FORM_ID_KEY)) {
             setFormId(tag.getString(FORM_ID_KEY));
         }

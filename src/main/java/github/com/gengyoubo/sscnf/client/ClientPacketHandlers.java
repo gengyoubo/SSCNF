@@ -26,6 +26,13 @@ import java.util.UUID;
 // TODO[C-S] Any new server->client packet must route its client-only work through this helper
 //   (never reference Minecraft/Screen subclasses directly), or the dedicated server crashes on load.
 public final class ClientPacketHandlers {
+    public static void startDepthPulse(ResourceLocation shader, net.minecraft.world.phys.Vec3 origin, int ticks, float range) {
+        github.com.gengyoubo.sscnf.client.effect.WorldDepthPulse.start(origin, shader, ticks, range);
+    }
+    public static void markEntity(UUID target, int slotMask, int ticks) {
+        github.com.gengyoubo.sscnf.client.effect.EntityMarkers.showTarget(
+                Minecraft.getInstance().level, target, slotMask, ticks);
+    }
     private ClientPacketHandlers() {
     }
 

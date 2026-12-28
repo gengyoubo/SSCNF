@@ -1,7 +1,7 @@
 {
   "display": {
     "icon": {
-      "item": "shape-shifter-curse:icon_cursed_moon"
+      "id": "shape-shifter-curse:icon_cursed_moon"
     },
     "title": {
       "translate": "advancements.shape-shifter-curse.on_trigger_cursed_moon_form_2.title"

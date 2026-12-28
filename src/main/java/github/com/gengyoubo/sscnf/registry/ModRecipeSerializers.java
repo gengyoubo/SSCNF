@@ -35,8 +35,17 @@ public final class ModRecipeSerializers {
 
     public static final java.util.function.Supplier<RecipeSerializer<?>> ALTAR_SHAPELESS = SERIALIZERS.register("altar_shapeless", AltarShapelessRecipe.Serializer::new);
     public static final java.util.function.Supplier<RecipeSerializer<?>> ALTAR_SHAPED = SERIALIZERS.register("altar_shaped", AltarShapedRecipe.Serializer::new);
+    public static final java.util.function.Supplier<RecipeSerializer<?>> ALTAR_MARK = SERIALIZERS.register("altar_mark",
+            github.com.gengyoubo.sscnf.recipe.altar.AltarMarkRecipe.Serializer::new);
     public static final java.util.function.Supplier<RecipeSerializer<?>> MORPH_SCALE_UPGRADE = SERIALIZERS.register(
             "morph_scale_upgrade", github.com.gengyoubo.sscnf.recipe.MorphScaleUpgradeRecipe.Serializer::new);
+
+    public static final DeferredRegister<net.neoforged.neoforge.common.crafting.IngredientType<?>> INGREDIENTS =
+            DeferredRegister.create(net.neoforged.neoforge.registries.NeoForgeRegistries.Keys.INGREDIENT_TYPES,
+                    ShapeShifterCurseNeoForge.RESOURCE_NAMESPACE);
+    public static final java.util.function.Supplier<net.neoforged.neoforge.common.crafting.IngredientType<?>> STORED_ENCHANTMENT =
+            INGREDIENTS.register("stored_enchantment", () -> new net.neoforged.neoforge.common.crafting.IngredientType<>(
+                    github.com.gengyoubo.sscnf.recipe.StoredEnchantmentIngredient.CODEC));
 
     private ModRecipeSerializers() {}
 }

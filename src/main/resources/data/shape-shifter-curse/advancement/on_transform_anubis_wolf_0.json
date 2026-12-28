@@ -1,7 +1,7 @@
 {
   "display": {
     "icon": {
-      "item": "shape-shifter-curse:ectoplasm_rag"
+      "id": "shape-shifter-curse:ectoplasm_rag"
     },
     "title": {
       "translate": "advancements.shape-shifter-curse.on_transform_anubis_wolf_0.title"

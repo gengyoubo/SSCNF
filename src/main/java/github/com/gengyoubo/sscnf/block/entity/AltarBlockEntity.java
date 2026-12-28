@@ -46,6 +46,9 @@ public class AltarBlockEntity extends BlockEntity implements WorldlyContainer, M
     private NonNullList<ItemStack> items = NonNullList.withSize(12, ItemStack.EMPTY);
     public UUID lastUser;
     private AltarRecipe currentRecipe;
+    private ResourceLocation currentRecipeId;
+    /** Recipe saved mid-craft; lets a reloaded altar continue instead of starting over. */
+    private ResourceLocation resumeRecipe;
     public int progress;
     public int totalProgress;
     public int fuelTime;
@@ -114,6 +117,9 @@ public class AltarBlockEntity extends BlockEntity implements WorldlyContainer, M
         fuelTime = tag.getInt("FuelTime");
         progress = tag.getInt("Progress");
         totalProgress = tag.getInt("TotalProgress");
+        resumeRecipe = tag.contains("Recipe") ? ResourceLocation.tryParse(tag.getString("Recipe")) : null;
+        currentRecipe = null;
+        needCheckRecipe = true;
     }
     @Override protected void saveAdditional(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
@@ -123,6 +129,8 @@ public class AltarBlockEntity extends BlockEntity implements WorldlyContainer, M
         tag.putInt("FuelTime", fuelTime);
         tag.putInt("Progress", progress);
         tag.putInt("TotalProgress", totalProgress);
+        if (currentRecipe != null) tag.putString("Recipe", currentRecipeId.toString());
+        else if (resumeRecipe != null) tag.putString("Recipe", resumeRecipe.toString());
     }
 
     public static void tick(Level level, BlockPos pos, BlockState state, AltarBlockEntity be) {
@@ -144,11 +152,11 @@ public class AltarBlockEntity extends BlockEntity implements WorldlyContainer, M
                 dirty = true;
             }
             if (be.progress >= be.currentRecipe.getRecipeTime()) {
-                if (be.craftRecipe()) {
-                    be.progress = 0;
-                } else {
-                    be.progress = 0;
-                }
+                be.craftRecipe();
+                // Select the next craft afresh, so its fuel is checked as well.
+                be.currentRecipe = null;
+                be.progress = 0;
+                be.totalProgress = 0;
             }
         } else if (be.progress > 0) {
             be.progress = 0; dirty = true;
@@ -162,21 +170,30 @@ public class AltarBlockEntity extends BlockEntity implements WorldlyContainer, M
             if (currentRecipe.matches(new github.com.gengyoubo.sscnf.recipe.altar.AltarInput(this), level) && currentRecipe.canCraft(getLastPlayer())) {
                 if (canOutput(currentRecipe)) return;
             }
-            currentRecipe = null; totalProgress = 0;
+            currentRecipe = null; totalProgress = 0; progress = 0;
         }
-        AltarRecipe match = findMatch(ModRecipeSerializers.ALTAR_SHAPELESS_TYPE.get());
-        if (match == null) match = findMatch(ModRecipeSerializers.ALTAR_SHAPED_TYPE.get());
+        net.minecraft.world.item.crafting.RecipeHolder<AltarRecipe> found = findMatch(ModRecipeSerializers.ALTAR_SHAPELESS_TYPE.get());
+        if (found == null) found = findMatch(ModRecipeSerializers.ALTAR_SHAPED_TYPE.get());
+        AltarRecipe match = found == null ? null : found.value();
+        boolean resuming = match != null && progress > 0 && found.id().equals(resumeRecipe)
+                && totalProgress == match.getRecipeTime();
+        // Do not burn fuel on a craft that cannot be finished. A cost above the tank size can only be
+        // paid while crafting, so it is exempt.
+        int remainingFuel = match == null ? 0 : match.totalFuelUsage();
+        if (!resuming && remainingFuel <= MAX_FUEL && fuelTime < remainingFuel) match = null;
+        resumeRecipe = null;
         if (match == null) {
             currentRecipe = null; totalProgress = 0; progress = 0;
             return;
         }
         currentRecipe = match;
+        currentRecipeId = found.id();
         totalProgress = match.getRecipeTime();
-        progress = 0;
+        if (!resuming) progress = 0;
     }
 
     @SuppressWarnings("unchecked")
-    private AltarRecipe findMatch(net.minecraft.world.item.crafting.RecipeType<?> type) {
+    private net.minecraft.world.item.crafting.RecipeHolder<AltarRecipe> findMatch(net.minecraft.world.item.crafting.RecipeType<?> type) {
         net.minecraft.world.item.crafting.RecipeType<AltarRecipe> altarType =
                 (net.minecraft.world.item.crafting.RecipeType<AltarRecipe>) type;
         var opt = Objects.requireNonNull(level).getRecipeManager().getRecipeFor(altarType, new github.com.gengyoubo.sscnf.recipe.altar.AltarInput(this), level);
@@ -184,7 +201,7 @@ public class AltarBlockEntity extends BlockEntity implements WorldlyContainer, M
         AltarRecipe candidate = opt.get().value();
         if (!candidate.canCraft(getLastPlayer())) return null;
         if (!canOutput(candidate)) return null;
-        return candidate;
+        return opt.get();
     }
 
     private Player getLastPlayer() {

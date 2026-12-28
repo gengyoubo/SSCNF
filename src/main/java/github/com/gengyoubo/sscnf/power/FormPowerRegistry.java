@@ -1,14 +1,10 @@
 package github.com.gengyoubo.sscnf.power;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
@@ -140,6 +136,57 @@ public final class FormPowerRegistry {
 
     public static boolean has(Player player, ResourceLocation id) {
         return idsFor(player).contains(id);
+    }
+
+    /**
+     * Finds a power by id. Apoli registers every child of {@code apoli:multiple} as
+     * {@code <parent>_<child>}, so those ids resolve to the nested definition here as well.
+     */
+    public static JsonObject definition(ResourceLocation id) {
+        FormPowerDefinition exact = get(id);
+        if (exact != null) return exact.data();
+        ResourceLocation parent = multipleParent(id);
+        return parent == null ? null
+                : get(parent).data().getAsJsonObject(id.getPath().substring(parent.getPath().length() + 1));
+    }
+
+    /** Like {@link #has}, but also true for a child of an assigned {@code apoli:multiple}. */
+    public static boolean hasOrChild(Player player, ResourceLocation id) {
+        List<ResourceLocation> ids = idsFor(player);
+        if (ids.contains(id)) return true;
+        if (get(id) != null) return false;
+        ResourceLocation parent = multipleParent(id);
+        return parent != null && ids.contains(parent);
+    }
+
+    private static ResourceLocation multipleParent(ResourceLocation id) {
+        String path = id.getPath();
+        for (int cut = path.lastIndexOf('_'); cut > 0; cut = path.lastIndexOf('_', cut - 1)) {
+            ResourceLocation parentId = ResourceLocation.fromNamespaceAndPath(id.getNamespace(), path.substring(0, cut));
+            FormPowerDefinition parent = get(parentId);
+            if (parent != null && "shape_shifter_curse:multiple".equals(typeOf(parent.data()))
+                    && parent.data().has(path.substring(cut + 1))
+                    && parent.data().get(path.substring(cut + 1)).isJsonObject()) return parentId;
+        }
+        return null;
+    }
+
+    /** Visits active powers with the ids Apoli would give them: {@code <parent>_<child>} for nested ones. */
+    public static void visitActiveNamed(Player player, BiConsumer<ResourceLocation, JsonObject> visitor) {
+        for (ResourceLocation id : idsFor(player)) {
+            FormPowerDefinition definition = get(id);
+            if (definition != null) visitNamed(id, definition.data(), visitor);
+        }
+    }
+
+    private static void visitNamed(ResourceLocation id, JsonObject data, BiConsumer<ResourceLocation, JsonObject> visitor) {
+        visitor.accept(id, data);
+        if (!"shape_shifter_curse:multiple".equals(typeOf(data))) return;
+        for (Map.Entry<String, JsonElement> entry : data.entrySet()) {
+            if (entry.getValue().isJsonObject() && entry.getValue().getAsJsonObject().has("type")) {
+                visitNamed(id.withSuffix("_" + entry.getKey()), entry.getValue().getAsJsonObject(), visitor);
+            }
+        }
     }
 
     /** Whether any active (including nested {@code apoli:multiple}) power has this type. */

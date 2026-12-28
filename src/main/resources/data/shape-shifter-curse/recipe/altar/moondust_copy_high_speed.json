@@ -19,8 +19,8 @@
   },
   "fuel_cost": 10,
   "result": {
-    "item": "shape-shifter-curse:untreated_moondust",
-    "count": 5
+    "count": 5,
+    "id": "shape-shifter-curse:untreated_moondust"
   },
   "time": 10,
   "require_advancement": "shape-shifter-curse:spider_catch_a_bug"

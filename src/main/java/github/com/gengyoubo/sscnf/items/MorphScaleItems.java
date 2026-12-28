@@ -11,6 +11,7 @@ import net.minecraft.world.item.component.CustomData;
 /** Shared recognition for built-in morph-scale items and upgraded equipment. */
 public final class MorphScaleItems {
     public static final String MARKER_KEY = "MorphScaleItem";
+    public static final String FOOD_MARKER_KEY = "MorphScaleFood";
     private static final TagKey<Item> ITEM_TAG = TagKey.create(Registries.ITEM,
             ResourceLocation.fromNamespaceAndPath("shape-shifter-curse", "morph_scale_item"));
 
@@ -22,7 +23,7 @@ public final class MorphScaleItems {
     }
 
     public static boolean isMorphScaleFood(ItemStack stack) {
-        return isMorphScaleItem(stack) || (!stack.isEmpty() && stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getBoolean("MorphScaleFood"));
+        return isMorphScaleItem(stack) || (!stack.isEmpty() && stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getBoolean(FOOD_MARKER_KEY));
     }
 
     public static boolean hasUpgradeMarker(ItemStack stack) {

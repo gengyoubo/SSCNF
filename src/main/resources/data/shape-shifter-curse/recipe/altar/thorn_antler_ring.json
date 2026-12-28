@@ -1,0 +1,26 @@
+{
+  "type": "shape-shifter-curse:altar_shaped",
+  "pattern": [
+    " B ",
+    "AMA",
+    " A "
+  ],
+  "key": {
+    "B": {
+      "type": "shape-shifter-curse:stored_enchantment",
+      "enchantment": "minecraft:thorns"
+    },
+    "M": {
+      "item": "shape-shifter-curse:moondust_crystal_shard"
+    },
+    "A": {
+      "item": "minecraft:vine"
+    }
+  },
+  "result": {
+    "count": 1,
+    "id": "shape-shifter-curse:thorn_antler_ring"
+  },
+  "time": 100,
+  "fuel_cost": 40
+}

@@ -21,6 +21,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
 import github.com.gengyoubo.sscnf.ShapeShifterCurseNeoForge;
 import github.com.gengyoubo.sscnf.form.FormDefinition;
+import github.com.gengyoubo.sscnf.form.FormBodyType;
 import github.com.gengyoubo.sscnf.form.FormManager;
 import org.slf4j.Logger;
 import com.mojang.logging.LogUtils;
@@ -158,7 +159,7 @@ public final class FormClientRenderEvents {
                     renderer.getAnimatable().suppressesVanillaSwimRotation());
             applyPlayerAnimationBodyTransform(renderer.getAnimatable().getExternalBodyTransform(), poseStack);
             applyPlayerAnimationBodyTransform(renderer.getAnimatable().getBodyTransform(), poseStack);
-            applyVanillaPlayerScale(poseStack);
+            applyVanillaPlayerScale(form, poseStack);
             poseStack.mulPose(Axis.XP.rotationDegrees(180.0F));
             poseStack.translate(0.0D, -1.51D, 0.0D);
             poseStack.translate(-0.5D, -0.5D, -0.5D);
@@ -413,9 +414,9 @@ public final class FormClientRenderEvents {
      * Runs after the PAL body transform so the scale(-1,-1,1) conjugates body X/Y
      * exactly like vanilla plus PAL on Fabric.
      */
-    private static void applyVanillaPlayerScale(PoseStack poseStack) {
+    private static void applyVanillaPlayerScale(FormDefinition form, PoseStack poseStack) {
         poseStack.scale(-1.0F, -1.0F, 1.0F);
-        poseStack.scale(PLAYER_SCALE, PLAYER_SCALE, PLAYER_SCALE);
+        if (!form.hasFlag("no_vanilla_scale_modify")) poseStack.scale(PLAYER_SCALE, PLAYER_SCALE, PLAYER_SCALE);
         poseStack.translate(0.0F, -1.501F, 0.0F);
     }
 
@@ -446,6 +447,10 @@ public final class FormClientRenderEvents {
                         / Math.sqrt(velocityHorizontal * viewHorizontal);
                 double cross = velocity.x * view.z - velocity.z * view.x;
                 poseStack.mulPose(Axis.YP.rotation((float) (Math.signum(cross) * Math.acos(alignment))));
+                // PlayerRendererBodyMixin#ssc$feralFallFlyingRotation: keep feral bodies level.
+                if (FormManager.current(player).bodyType() == FormBodyType.FERAL) {
+                    poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
+                }
             }
         } else if (swimAmount > 0.0F && !suppressVanillaSwimRotation) {
             boolean inSwimmableFluid = player.isInWater()

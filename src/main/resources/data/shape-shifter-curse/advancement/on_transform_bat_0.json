@@ -1,7 +1,7 @@
 {
   "display": {
     "icon": {
-      "item": "minecraft:pointed_dripstone"
+      "id": "minecraft:pointed_dripstone"
     },
     "title": {
       "translate": "advancements.shape-shifter-curse.on_transform_bat_0.title"

@@ -1,7 +1,7 @@
 {
   "display": {
     "icon": {
-      "item": "minecraft:sweet_berries"
+      "id": "minecraft:sweet_berries"
     },
     "title": {
       "translate": "advancements.shape-shifter-curse.on_transform_familiar_fox_0.title"

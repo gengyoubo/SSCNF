@@ -58,6 +58,15 @@ public final class FormRegistry {
         addCreatureGroup("anubis_wolf", new float[]{1.0F, 1.0F, 0.90F, 0.80F}, new float[]{1.0F, 1.0F, 1.0F, 0.60F});
         addCreatureGroup("spider", new float[]{1.0F, 0.85F, 0.90F, 0.90F}, null);
 
+        // Deer keep the vanilla 1.8 x 0.6 box as their base, so no_vanilla_scale_modify stops the
+        // renderer from shrinking them by the player model's 0.9375.
+        addDeer(1, FormBodyType.NORMAL, 1.0F, 1.0F, 1.0F, "starter_form");
+        addDeer(2, FormBodyType.NORMAL, 1.0F, 2.0F / 1.8F, 2.0F / 1.8F);
+        addDeer(3, FormBodyType.NORMAL, 1.0F, 2.3F / 1.8F, 1.1F, "inhibitor_resist", "lock_instinct",
+                "cursed_moon_final_form", "catalyst_resist", "can_transform_to_final_form");
+        addDeer(4, FormBodyType.FERAL, 0.8F / 0.6F, 2.0F / 1.8F, 0.93F, "final_form", "inhibitor_immune",
+                "no_instinct", "no_cursed_moon_effect");
+
         add("allay_sp", "allay_form", 1, FormBodyType.NORMAL, 0.55F, 0.55F, 1.0F,
                 "no_instinct", "no_cursed_moon_effect", "special_form");
         add("feral_cat_sp", "feral_cat_form", 1, FormBodyType.FERAL, 0.55F, 0.55F, 0.60F,
@@ -123,6 +132,18 @@ public final class FormRegistry {
         add(path, master.groupPath(), master.tier(), bodyType, widthScale, heightScale, eyeScale,
                 flags.toArray(String[]::new));
         SUB_FORM_MASTERS.put(id(path), id(masterPath));
+    }
+
+    private static void addDeer(int tier, FormBodyType bodyType, float hitboxWidth, float hitboxHeight,
+                                float eye, String... flags) {
+        Set<String> all = new LinkedHashSet<>(List.of(flags));
+        all.add("no_vanilla_scale_modify");
+        String path = "sika_deer_" + (tier - 1);
+        DECLARED_FORMS.put(id(path), new DeclaredForm("sika_deer_form", tier, List.copyOf(all)));
+        github.com.gengyoubo.sscnf.api.registry.SscJavaRegistries.registerForm(
+                SscForm.builder(id(path)).group(id("sika_deer_form")).stage(tier).weight(1).bodyType(bodyType)
+                        .widthScale(1.0F).heightScale(1.0F).eyeScale(eye).hitboxScale(hitboxWidth, hitboxHeight)
+                        .addFlags(all.toArray(String[]::new)).build());
     }
 
     private static void subFormPowers(String path, List<String> adds, List<String> removes) {

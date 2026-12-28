@@ -9,7 +9,7 @@
     "item": "minecraft:diamond"
   },
   "result": {
-    "item": "shape-shifter-curse:untreated_moondust",
-    "count": 2
+    "count": 2,
+    "id": "shape-shifter-curse:untreated_moondust"
   }
 }

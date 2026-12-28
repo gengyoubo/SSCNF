@@ -25,6 +25,7 @@ public final class FormActivePowerService {
     private static final float DEFAULT_MANA = 20.0F;
     private static final String FAMILIAR_FOX_MANA = "shape-shifter-curse:familiar_fox_mana";
     private static final String WEB_RESOURCE = "shape-shifter-curse:web_resource";
+    public static final String SIKA_DEER_COURAGE = "shape-shifter-curse:sika_deer_courage";
     private static final float FAMILIAR_FOX_MAX_MANA = 100.0F;
     private record ManaSnapshot(String type, float amount, float maximum) {}
     private static final Map<UUID, ManaSnapshot> LAST_MANA_SYNC = new HashMap<>();
@@ -40,6 +41,9 @@ public final class FormActivePowerService {
     }
     private static final Map<UUID, Map<ResourceLocation, Double>> RESOURCES = new HashMap<>();
     private static final Map<UUID, Map<ResourceLocation, Double>> CLIENT_RESOURCES = new HashMap<>();
+    private static Map<UUID, Map<ResourceLocation, Double>> resourcesFor(Player player) {
+        return player.level().isClientSide ? CLIENT_RESOURCES : RESOURCES;
+    }
     private static final Map<UUID, Map<ResourceLocation, Boolean>> TOGGLES = new HashMap<>();
     private static final Map<UUID, Boolean> SPRINTING = new HashMap<>();
     private static final Map<UUID, Boolean> SPRINT_TO_SNEAK_TRIGGERED = new HashMap<>();
@@ -77,8 +81,12 @@ public final class FormActivePowerService {
     public static void onFormChanged(Player player) {
         UUID id = player.getUUID();
         clearTransientInput(player);
-        COOLDOWNS.remove(id);
-        RESOURCES.remove(id);
+        Map<ResourceLocation, Integer> cooldowns = COOLDOWNS.remove(id);
+        if (cooldowns != null) cooldowns.keySet().forEach(power -> syncCooldown(player, power, false));
+        resourcesFor(player).remove(id);
+        if (!player.level().isClientSide) SscApi.currentForm(player).ifPresent(data -> {
+            if (data instanceof github.com.gengyoubo.sscnf.data.PlayerFormData stored) stored.clearPowerResources();
+        });
         TOGGLES.remove(id);
         SPRINTING.remove(id);
         SPRINT_TO_SNEAK_TRIGGERED.remove(id);
@@ -103,6 +111,8 @@ public final class FormActivePowerService {
         }
         Map<String, Boolean> keys = PRESSED_KEYS.computeIfAbsent(player.getUUID(), ignored -> new HashMap<>());
         boolean wasPressed = keys.getOrDefault(key, false);
+        // Spectators cannot start skills; releases still have to end the ones already running.
+        if (pressed && player.isSpectator()) return;
         keys.put(key, pressed);
         if ("key.jump".equals(key) && SscCommonConfig.ENABLE_MOVEMENT_DEBUG_LOGGING.get()) {
             ShapeShifterCurseNeoForge.LOGGER.info(
@@ -113,6 +123,7 @@ public final class FormActivePowerService {
         }
         if (!pressed && wasPressed) {
             CustomPowerTypeService.keyReleased(player, key);
+            releaseHeldPowers(player, key);
         }
         if (pressed && !wasPressed) {
             // Add-on power types see every press of their key, before SSC's built-in handling.
@@ -143,13 +154,13 @@ public final class FormActivePowerService {
                 .isInCursedMoon(player.level()) && mana(player) < maximumMana(player)) {
             gainMana(player, 0.02F);
         }
-        tickCooldowns(player.getUUID());
+        tickCooldowns(player);
         LevitatePowerService.tick(player, PRESSED_KEYS.getOrDefault(player.getUUID(), Map.of())
                 .getOrDefault("key.jump", false));
         tickChargeReleases(player);
         Map<ResourceLocation, Boolean> toggles = TOGGLES.get(player.getUUID());
         if (toggles != null) {
-            toggles.keySet().removeIf(toggleId -> !FormPowerRegistry.has(player, toggleId));
+            toggles.keySet().removeIf(toggleId -> !FormPowerRegistry.hasOrChild(player, toggleId));
         }
         boolean wasSprinting = SPRINTING.getOrDefault(player.getUUID(), false);
         SPRINTING.put(player.getUUID(), player.isSprinting());
@@ -179,9 +190,7 @@ public final class FormActivePowerService {
         }
         // Flight continues with no key state, so this runs before the null check below.
         SurfaceGrappleService.tick(serverPlayer, keys == null ? Map.of() : keys);
-        if (keys == null) {
-            return;
-        }
+        if (keys == null || player.isSpectator()) return;
         keys.forEach((key, pressed) -> {
             if (pressed) {
                 triggerContinuousActive(serverPlayer, key);
@@ -195,25 +204,34 @@ public final class FormActivePowerService {
         return mana(player) >= amount;
     }
 
-    public static boolean hasWebMana(Player player) {
-        return WEB_RESOURCE.equals(manaType(player));
+    /** Whether a condition or action that names a {@code mana_type} concerns the player's current pool. */
+    public static boolean matchesManaType(Player player, JsonObject data) {
+        String wanted = FormPowerRuntime.stringValue(data, "mana_type", "");
+        return wanted.isEmpty() || hasActiveManaType(player) && wanted.equals(manaType(player));
     }
+
+    /** Drains a pool down to zero, even when it holds less than {@code amount}. */
+    public static void drainMana(Player player, float amount) {
+        if (amount > 0.0F) setMana(player, mana(player) - amount);
+    }
+
+    public static boolean hasWebMana(Player player) { return WEB_RESOURCE.equals(manaType(player)); }
 
     public static boolean hasFamiliarFoxMana(Player player) {
         return FAMILIAR_FOX_MANA.equals(manaType(player));
     }
 
     public static boolean isToggleActive(Player player, ResourceLocation id) {
-        FormPowerDefinition definition = FormPowerRegistry.all().get(id);
+        JsonObject definition = FormPowerRegistry.definition(id);
         boolean defaultValue = definition != null
-                && FormPowerRuntime.booleanValue(definition.data(), "active_by_default", false);
+                && FormPowerRuntime.booleanValue(definition, "active_by_default", false);
         return TOGGLES.computeIfAbsent(player.getUUID(), ignored -> new HashMap<>())
                 .getOrDefault(id, defaultValue);
     }
 
     private static boolean toggle(ServerPlayer player, String key) {
         final boolean[] changed = {false};
-        FormPowerRegistry.visitActive(player, (id, power) -> {
+        FormPowerRegistry.visitActiveNamed(player, (id, power) -> {
             if (!"shape_shifter_curse:toggle".equals(FormPowerRegistry.typeOf(power))
                     || !key.equals(FormPowerRuntime.stringValue(power.getAsJsonObject("key"), "key", ""))) return;
             boolean active = isToggleActive(player, id);
@@ -296,50 +314,112 @@ public final class FormActivePowerService {
         setMana(player, mana(player) + event.getAmount());
     }
 
-    /** Returns the current Apoli resource value. Cooldowns are exposed as 0/1, as in the source data. */
+    private static JsonObject resourceDefinition(ResourceLocation id) {
+        return FormPowerRegistry.definition(id);
+    }
+
+    /** Returns the current Apoli resource value. Cooldowns are exposed as 0/1. */
     public static double resource(Player player, ResourceLocation id) {
-        FormPowerDefinition definition = FormPowerRegistry.all().get(id);
-        if (definition != null && "shape_shifter_curse:cooldown".equals(FormPowerRegistry.typeOf(definition.data()))) {
+        JsonObject definition = resourceDefinition(id);
+        if (definition != null && "shape_shifter_curse:cooldown".equals(FormPowerRegistry.typeOf(definition))) {
+            if (player.level().isClientSide) {
+                return CLIENT_RESOURCES.getOrDefault(player.getUUID(), Map.of()).getOrDefault(id, 0.0D);
+            }
             return isOnCooldown(player, id) ? 1.0D : 0.0D;
         }
-        return (player.level().isClientSide ? CLIENT_RESOURCES : RESOURCES).computeIfAbsent(player.getUUID(), ignored -> new HashMap<>())
-                .computeIfAbsent(id, ignored -> defaultResource(definition));
+        return resourcesFor(player).computeIfAbsent(player.getUUID(), ignored -> new HashMap<>())
+                .computeIfAbsent(id, ignored -> {
+                    if (!player.level().isClientSide) {
+                        var data = SscApi.currentForm(player).orElse(null);
+                        if (data instanceof github.com.gengyoubo.sscnf.data.PlayerFormData stored
+                                && stored.powerResources().containsKey(id.toString())) return stored.powerResources().get(id.toString());
+                    }
+                    return definition == null ? 0.0D
+                            : FormPowerRuntime.doubleValue(definition, "start_value", FormPowerRuntime.doubleValue(definition, "min", 0));
+                });
     }
 
     public static void modifyResource(Player player, ResourceLocation id, JsonObject modifier) {
-        FormPowerDefinition definition = FormPowerRegistry.all().get(id);
-        if (definition != null && "shape_shifter_curse:cooldown".equals(FormPowerRegistry.typeOf(definition.data()))) {
-            if (FormPowerRuntime.doubleValue(modifier, "value", 0.0D) >= 1.0D) {
+        JsonObject definition = resourceDefinition(id);
+        if (definition != null && "shape_shifter_curse:cooldown".equals(FormPowerRegistry.typeOf(definition))) {
+            double change = FormPowerRuntime.doubleValue(modifier, "value", 0);
+            if (change >= 1) {
                 triggerCooldown(player, id);
+            } else if (change < 0) {
+                shortenCooldown(player, id, (int) -change);
             }
             return;
         }
         double current = resource(player, id);
-        double value = switch (FormPowerRuntime.stringValue(modifier, "operation", "addition")) {
-            case "set_total" -> FormPowerRuntime.doubleValue(modifier, "value", current);
-            default -> FormPowerRuntime.applyModifier(current, modifier);
-        };
-        double min = definition == null ? Double.NEGATIVE_INFINITY : FormPowerRuntime.doubleValue(definition.data(), "min", 0.0D);
-        double max = definition == null ? Double.POSITIVE_INFINITY : FormPowerRuntime.doubleValue(definition.data(), "max", Double.MAX_VALUE);
-        double clamped = Math.max(min, Math.min(max, value));
-        var map = (player.level().isClientSide ? CLIENT_RESOURCES : RESOURCES).computeIfAbsent(player.getUUID(), ignored -> new HashMap<>());
-        Double previous = map.put(id, clamped);
-        if (player instanceof ServerPlayer serverPlayer && (previous == null || Double.compare(previous, clamped) != 0))
-            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(serverPlayer, new github.com.gengyoubo.sscnf.network.PowerResourcePacket(id, clamped));
+        double value = "set_total".equals(FormPowerRuntime.stringValue(modifier, "operation", "addition"))
+                ? FormPowerRuntime.doubleValue(modifier, "value", current) : FormPowerRuntime.applyModifier(current, modifier);
+        double min = definition == null ? Double.NEGATIVE_INFINITY : FormPowerRuntime.doubleValue(definition, "min", 0);
+        double max = definition == null ? Double.POSITIVE_INFINITY : FormPowerRuntime.doubleValue(definition, "max", Double.MAX_VALUE);
+        value = Math.max(min, Math.min(max, value));
+        if (value == current) return;
+        resourcesFor(player).computeIfAbsent(player.getUUID(), ignored -> new HashMap<>()).put(id, value);
+        final double storedValue = value;
+        if (!player.level().isClientSide) SscApi.currentForm(player).ifPresent(data -> {
+            if (data instanceof github.com.gengyoubo.sscnf.data.PlayerFormData stored)
+                stored.setPowerResource(id.toString(), storedValue);
+        });
+        if (player instanceof ServerPlayer serverPlayer && serverPlayer.connection != null
+                && serverPlayer.connection.isAcceptingMessages()) {
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(serverPlayer,
+                    new github.com.gengyoubo.sscnf.network.PowerResourcePacket(id, value));
+        }
+    }
+
+    public static void synchronizeResources(ServerPlayer player) {
+        SscApi.currentForm(player).ifPresent(data -> {
+            if (data instanceof github.com.gengyoubo.sscnf.data.PlayerFormData stored)
+                stored.powerResources().forEach((name, value) -> {
+                    ResourceLocation id = ResourceLocation.tryParse(name);
+                    if (id != null) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
+                            new github.com.gengyoubo.sscnf.network.PowerResourcePacket(id, value));
+                });
+        });
     }
 
     public static void acceptClientResource(Player player, ResourceLocation id, double value) {
         CLIENT_RESOURCES.computeIfAbsent(player.getUUID(), ignored -> new HashMap<>()).put(id, value);
     }
-    public static void synchronizeResources(ServerPlayer player) {
-        RESOURCES.getOrDefault(player.getUUID(), Map.of()).forEach((id, value) ->
-                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, new github.com.gengyoubo.sscnf.network.PowerResourcePacket(id, value)));
+    public static void triggerCooldown(Player player, ResourceLocation id) {
+        JsonObject definition = FormPowerRegistry.definition(id);
+        if (definition != null) {
+            startCooldown(player, id, FormPowerRuntime.intValue(definition, "cooldown", 0));
+        }
     }
 
-    public static void triggerCooldown(Player player, ResourceLocation id) {
-        FormPowerDefinition definition = FormPowerRegistry.all().get(id);
-        if (definition != null) {
-            startCooldown(player, id, FormPowerRuntime.intValue(definition.data(), "cooldown", 0));
+    private static void shortenCooldown(Player player, ResourceLocation id, int ticks) {
+        Map<ResourceLocation, Integer> cooldowns = COOLDOWNS.get(player.getUUID());
+        if (player.level().isClientSide || cooldowns == null || !cooldowns.containsKey(id)) return;
+        int left = cooldowns.get(id) - ticks;
+        if (left > 0) {
+            cooldowns.put(id, left);
+        } else {
+            cooldowns.remove(id);
+            syncCooldown(player, id, false);
+        }
+    }
+
+    /** Lowering the antlers must not wait for the short "held" cooldown to run out. */
+    private static void releaseHeldPowers(ServerPlayer player, String key) {
+        FormPowerRegistry.visitActiveNamed(player, (id, power) -> {
+            if (!"shape_shifter_curse:active_self".equals(FormPowerRegistry.typeOf(power)) || usesKey(power, key)) return;
+            JsonObject action = power.getAsJsonObject("entity_action");
+            if (action == null || !"shape_shifter_curse:trigger_cooldown".equals(FormPowerRegistry.typeOf(action))) return;
+            ResourceLocation held = ResourceLocation.tryParse(FormPowerRuntime.stringValue(action, "power", ""));
+            if (held != null && held.getPath().endsWith("_held")) shortenCooldown(player, held, Integer.MAX_VALUE);
+        });
+    }
+
+    /** Clients only need to know whether a cooldown runs, so one packet marks each end of it. */
+    private static void syncCooldown(Player player, ResourceLocation id, boolean running) {
+        if (player instanceof ServerPlayer serverPlayer && serverPlayer.connection != null
+                && serverPlayer.connection.isAcceptingMessages()) {
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(serverPlayer,
+                    new github.com.gengyoubo.sscnf.network.PowerResourcePacket(id, running ? 1.0D : 0.0D));
         }
     }
 
@@ -350,7 +430,7 @@ public final class FormActivePowerService {
     private static float storedMana(Player player) {
         String type = manaType(player);
         float initial = FAMILIAR_FOX_MANA.equals(type) ? 0.0F
-                : WEB_RESOURCE.equals(type) ? 100.0F : DEFAULT_MANA;
+                : WEB_RESOURCE.equals(type) || SIKA_DEER_COURAGE.equals(type) ? 100.0F : DEFAULT_MANA;
         return SscApi.currentForm(player).map(data -> data.getManaPools().getOrDefault(type, initial))
                 .orElse(initial);
     }
@@ -363,7 +443,7 @@ public final class FormActivePowerService {
     public static float maximumMana(Player player) {
         String type = manaType(player);
         float base = FAMILIAR_FOX_MANA.equals(type) ? FAMILIAR_FOX_MAX_MANA
-                : WEB_RESOURCE.equals(type) ? 100.0F : DEFAULT_MANA;
+                : WEB_RESOURCE.equals(type) || SIKA_DEER_COURAGE.equals(type) ? 100.0F : DEFAULT_MANA;
         Map<String, Float> bonuses = new HashMap<>();
         FormPowerRegistry.visitActive(player, (id, power) -> {
             if (!"shape-shifter-curse:mana_attribute".equals(FormPowerRegistry.typeOf(power))
@@ -390,7 +470,10 @@ public final class FormActivePowerService {
         if (player.level().isClientSide || !Float.isFinite(value)) return;
         String type = manaType(player);
         float maximum = maximumMana(player);
-        float clamped = Math.max(0.0F, Math.min(maximum, value));
+        float bounded = Math.max(0.0F, Math.min(maximum, value));
+        // Repeated 0.4 drains must land exactly on thresholds such as 25.
+        float tenths = Math.round(bounded * 10.0F) / 10.0F;
+        float clamped = SIKA_DEER_COURAGE.equals(type) && Math.abs(bounded - tenths) < 1.0E-3F ? tenths : bounded;
         SscApi.currentForm(player).ifPresent(data -> data.setManaPool(type, clamped));
         if (player instanceof ServerPlayer serverPlayer) {
             sendManaSnapshot(serverPlayer, new ManaSnapshot(type, clamped, maximum), true);
@@ -704,20 +787,20 @@ public final class FormActivePowerService {
 
     private static void startCooldown(Player player, ResourceLocation id, int ticks) {
         if (ticks > 0) {
-            COOLDOWNS.computeIfAbsent(player.getUUID(), ignored -> new HashMap<>()).put(id, ticks);
+            Integer previous = COOLDOWNS.computeIfAbsent(player.getUUID(), ignored -> new HashMap<>()).put(id, ticks);
+            if (previous == null && ticks > 1) syncCooldown(player, id, true);
         }
     }
 
-    private static double defaultResource(FormPowerDefinition definition) {
-        return definition == null ? 0.0D : FormPowerRuntime.doubleValue(definition.data(), "start_value",
-                FormPowerRuntime.doubleValue(definition.data(), "min", 0.0D));
-    }
-
-    private static void tickCooldowns(UUID playerId) {
-        Map<ResourceLocation, Integer> cooldowns = COOLDOWNS.get(playerId);
+    private static void tickCooldowns(Player player) {
+        Map<ResourceLocation, Integer> cooldowns = COOLDOWNS.get(player.getUUID());
         if (cooldowns != null) {
             cooldowns.replaceAll((id, ticks) -> ticks - 1);
-            cooldowns.entrySet().removeIf(entry -> entry.getValue() <= 0);
+            cooldowns.entrySet().removeIf(entry -> {
+                if (entry.getValue() > 0) return false;
+                syncCooldown(player, entry.getKey(), false);
+                return true;
+            });
         }
     }
 }

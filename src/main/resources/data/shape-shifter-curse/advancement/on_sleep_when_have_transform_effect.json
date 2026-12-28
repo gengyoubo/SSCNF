@@ -1,7 +1,7 @@
 {
   "display": {
     "icon": {
-      "item": "minecraft:blue_bed"
+      "id": "minecraft:blue_bed"
     },
     "title": {
       "translate": "advancements.shape-shifter-curse.on_sleep_when_have_transform_effect.title"

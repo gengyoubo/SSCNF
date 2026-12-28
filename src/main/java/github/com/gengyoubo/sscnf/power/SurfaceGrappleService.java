@@ -123,6 +123,11 @@ public final class SurfaceGrappleService {
                 ? position : null;
     }
 
+    public static boolean isFlying(Player player) {
+        State state = player.level().isClientSide ? null : STATES.get(player.getUUID());
+        return state != null && state.destination != null;
+    }
+
     /** Ends any charge or flight: refunds an unreleased charge and restores gravity after a launch. */
     public static void cancel(Player player) {
         State state = STATES.remove(player.getUUID());

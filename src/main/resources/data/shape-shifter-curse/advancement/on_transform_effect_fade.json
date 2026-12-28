@@ -1,7 +1,7 @@
 {
   "display": {
     "icon": {
-      "item": "minecraft:goat_horn"
+      "id": "minecraft:goat_horn"
     },
     "title": {
       "translate": "advancements.shape-shifter-curse.on_transform_effect_fade.title"

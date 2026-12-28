@@ -26,6 +26,8 @@ public final class FormProperties {
     private float fallProtectionDistance;
     private float jumpVelocityAddition;
     private boolean fullyCustomModel;
+    private Float hitboxWidthScale;
+    private Float hitboxHeightScale;
     private final Set<String> flags;
 
     FormProperties(ResourceLocation groupId, int stage, int weight, FormBodyType bodyType,
@@ -70,6 +72,13 @@ public final class FormProperties {
         this.widthScale = width;
         this.heightScale = height;
         this.eyeScale = eye;
+        return this;
+    }
+
+    /** Scales only the hitbox, on top of the width and height scales; the default height follows the eye scale. */
+    public FormProperties hitboxScale(float width, float height) {
+        this.hitboxWidthScale = width;
+        this.hitboxHeightScale = height;
         return this;
     }
 
@@ -133,6 +142,7 @@ public final class FormProperties {
 
     FormDefinition toDefinition(ResourceLocation id) {
         return new FormDefinition(id, groupId, stage, weight, bodyType, widthScale, heightScale, eyeScale,
-                Set.copyOf(flags), fallProtectionDistance, jumpVelocityAddition, fullyCustomModel);
+                Set.copyOf(flags), fallProtectionDistance, jumpVelocityAddition, fullyCustomModel,
+                hitboxWidthScale == null ? 1.0F : hitboxWidthScale, hitboxHeightScale == null ? eyeScale : hitboxHeightScale);
     }
 }

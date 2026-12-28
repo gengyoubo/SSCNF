@@ -38,6 +38,7 @@ public class AltarShapedRecipe implements AltarRecipe {
     private final int fuelCost;
     private final int totalFuelCost;
     private final ResourceLocation requireAdvancement;
+    private final ComponentTransfer transfer;
 
     public AltarShapedRecipe(ResourceLocation id, int width, int height, NonNullList<Ingredient> ingredients,
                              ItemStack result, Ingredient catalyst, int recipeTime, int fuelCost,
@@ -53,12 +54,14 @@ public class AltarShapedRecipe implements AltarRecipe {
         this.fuelCost = fuelCost;
         this.totalFuelCost = -1;
         this.requireAdvancement = requireAdvancement;
+        this.transfer = null;
     }
 
     @Override public int getRecipeTime() { return recipeTime; }
     @Override public int getFuelCost() { return fuelCost; }
     @Override public int getTotalFuelCost() { return totalFuelCost; }
     @Override public Ingredient getCatalyst() { return catalyst; }
+    @Override public ResourceLocation getRequiredAdvancement() { return requireAdvancement; }
 
     @Override
     public boolean canCraft(Player player) {
@@ -99,7 +102,15 @@ public class AltarShapedRecipe implements AltarRecipe {
 
     @Override public boolean canCraftInDimensions(int w, int h) { return w >= width && h >= height; }
 
-    @Override public ItemStack assemble(AltarInput inv, net.minecraft.core.HolderLookup.Provider access) { return result.copy(); }
+    @Override
+    public ItemStack assemble(AltarInput inv, net.minecraft.core.HolderLookup.Provider access) {
+        ItemStack output = result.copy();
+        if (transfer != null) {
+            int index = transfer.ingredient();
+            transfer.apply(inv.getItem(index % width + index / width * 3), output);
+        }
+        return output;
+    }
     @Override public ItemStack getResultItem(net.minecraft.core.HolderLookup.Provider access) { return result.copy(); }
     public ResourceLocation getId() { return id; }
     @Override public RecipeSerializer<?> getSerializer() { return ModRecipeSerializers.ALTAR_SHAPED.get(); }
@@ -109,10 +120,12 @@ public class AltarShapedRecipe implements AltarRecipe {
     public int getHeight() { return height; }
     public NonNullList<Ingredient> getIngredients() { return ingredients; }
 
-    private AltarShapedRecipe(net.minecraft.world.item.crafting.ShapedRecipePattern pattern, ItemStack result, java.util.Optional<Ingredient> catalyst, int time, int fuel, java.util.Optional<Integer> moondust, java.util.Optional<ResourceLocation> advancement) {
+    private AltarShapedRecipe(net.minecraft.world.item.crafting.ShapedRecipePattern pattern, ItemStack result, java.util.Optional<Ingredient> catalyst, int time, int fuel, java.util.Optional<Integer> moondust, java.util.Optional<ResourceLocation> advancement, java.util.Optional<ComponentTransfer> transfer) {
         this.pattern = pattern; this.id = ResourceLocation.parse("shape-shifter-curse:altar");
         this.width = pattern.width(); this.height = pattern.height(); this.ingredients = pattern.ingredients();
         this.result = result; this.catalyst = catalyst.orElse(Ingredient.EMPTY); this.recipeTime = time; this.fuelCost = fuel; this.totalFuelCost = moondust.map(n -> n * 800).orElse(-1); this.requireAdvancement = advancement.orElse(null);
+        this.transfer = transfer.orElse(null);
+        if (this.transfer != null && this.transfer.ingredient() >= this.ingredients.size()) throw new IllegalArgumentException("transfer_components.index is out of range: " + this.transfer.ingredient());
     }
     public static final class Serializer implements RecipeSerializer<AltarShapedRecipe> {
         private static final com.mojang.serialization.MapCodec<AltarShapedRecipe> CODEC = com.mojang.serialization.codecs.RecordCodecBuilder.mapCodec(instance -> instance.group(
@@ -122,7 +135,8 @@ public class AltarShapedRecipe implements AltarRecipe {
             com.mojang.serialization.Codec.intRange(1, Integer.MAX_VALUE).optionalFieldOf("time", 200).forGetter(r -> r.recipeTime),
             com.mojang.serialization.Codec.intRange(0, Integer.MAX_VALUE).optionalFieldOf("fuel_cost", 1).forGetter(r -> r.fuelCost),
             com.mojang.serialization.Codec.intRange(0, Integer.MAX_VALUE / 800).optionalFieldOf("moondust_cost").forGetter(r -> r.totalFuelCost < 0 ? java.util.Optional.empty() : java.util.Optional.of(r.totalFuelCost / 800)),
-            ResourceLocation.CODEC.optionalFieldOf("require_advancement").forGetter(r -> java.util.Optional.ofNullable(r.requireAdvancement))
+            ResourceLocation.CODEC.optionalFieldOf("require_advancement").forGetter(r -> java.util.Optional.ofNullable(r.requireAdvancement)),
+            ComponentTransfer.CODEC.optionalFieldOf("transfer_components").forGetter(r -> java.util.Optional.ofNullable(r.transfer))
         ).apply(instance, AltarShapedRecipe::new));
         @Override public com.mojang.serialization.MapCodec<AltarShapedRecipe> codec() { return CODEC; }
         @Override public net.minecraft.network.codec.StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, AltarShapedRecipe> streamCodec() { return net.minecraft.network.codec.ByteBufCodecs.fromCodecWithRegistries(CODEC.codec()); }

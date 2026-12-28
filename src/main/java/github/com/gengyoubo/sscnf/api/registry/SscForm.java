@@ -38,7 +38,8 @@ public class SscForm {
     private final Integer configuredMaximumStage;
     private final Integer weight;
     private final FormBodyType bodyType;
-    private final Float widthScale, heightScale, eyeScale, configuredFallProtectionDistance, jumpVelocityAddition;
+    private final Float widthScale, heightScale, eyeScale, configuredFallProtectionDistance, jumpVelocityAddition,
+            hitboxWidthScale, hitboxHeightScale;
     private final Boolean fullyCustomModel;
     private final Set<String> addedFlags, removedFlags;
     private final boolean classHooks;
@@ -74,6 +75,8 @@ public class SscForm {
         configuredFallProtectionDistance = builder.fallProtectionDistance;
         jumpVelocityAddition = builder.jumpVelocityAddition;
         fullyCustomModel = builder.fullyCustomModel;
+        hitboxWidthScale = builder.hitboxWidthScale;
+        hitboxHeightScale = builder.hitboxHeightScale;
         addedFlags = Set.copyOf(builder.addedFlags);
         removedFlags = Set.copyOf(builder.removedFlags);
         this.classHooks = classHooks;
@@ -172,6 +175,9 @@ public class SscForm {
 
         FormProperties properties = new FormProperties(resolvedGroup, resolvedStage, resolvedWeight, resolvedBody,
                 resolvedWidth, resolvedHeight, resolvedEye, resolvedFall, resolvedJump, resolvedCustom, resolvedFlags);
+        // An inherited hitbox only fits while the eye height it was measured with is inherited too.
+        if (hitboxWidthScale != null) properties.hitboxScale(hitboxWidthScale, hitboxHeightScale);
+        else if (parent != null && eyeScale == null) properties.hitboxScale(parent.hitboxWidthScale(), parent.hitboxHeightScale());
         if (classHooks) configure(properties);
         return properties.toDefinition(resolvedId);
     }
@@ -196,7 +202,8 @@ public class SscForm {
         private ResourceLocation inheritanceParentId, variantParentId, groupId;
         private Integer stage, maximumStage, weight;
         private FormBodyType bodyType;
-        private Float widthScale, heightScale, eyeScale, fallProtectionDistance, jumpVelocityAddition;
+        private Float widthScale, heightScale, eyeScale, fallProtectionDistance, jumpVelocityAddition,
+                hitboxWidthScale, hitboxHeightScale;
         private Boolean fullyCustomModel;
         private final Set<String> addedFlags = new LinkedHashSet<>();
         private final Set<String> removedFlags = new LinkedHashSet<>();
@@ -234,6 +241,8 @@ public class SscForm {
         public Builder widthScale(float widthScale) { this.widthScale = widthScale; return this; }
         public Builder heightScale(float heightScale) { this.heightScale = heightScale; return this; }
         public Builder eyeScale(float eyeScale) { this.eyeScale = eyeScale; return this; }
+        /** Scales only the hitbox, on top of width and height; the default height follows the eye scale. */
+        public Builder hitboxScale(float width, float height) { hitboxWidthScale = width; hitboxHeightScale = height; return this; }
         public Builder fallProtectionDistance(float distance) { fallProtectionDistance = distance; return this; }
         public Builder jumpVelocityAddition(float addition) { jumpVelocityAddition = addition; return this; }
         public Builder fullyCustomModel(boolean fullyCustomModel) { this.fullyCustomModel = fullyCustomModel; return this; }

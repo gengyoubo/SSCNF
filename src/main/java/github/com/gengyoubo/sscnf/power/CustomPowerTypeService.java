@@ -40,7 +40,7 @@ public final class CustomPowerTypeService {
         void run(SscPowerType type, ResourceLocation powerId, JsonObject data);
     }
 
-    private static final String MULTIPLE = "apoli:multiple";
+    private static final String MULTIPLE = "shape_shifter_curse:multiple";
     private static final Map<UUID, List<Instance>> ACTIVE = new HashMap<>();
 
     private CustomPowerTypeService() {
