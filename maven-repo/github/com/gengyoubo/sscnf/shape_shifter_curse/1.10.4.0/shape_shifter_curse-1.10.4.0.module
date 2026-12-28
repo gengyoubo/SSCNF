@@ -1,0 +1,96 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "github.com.gengyoubo.sscnf",
+    "module": "shape_shifter_curse",
+    "version": "1.10.4.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.14.3"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api"
+      },
+      "files": [
+        {
+          "name": "shape_shifter_curse-1.10.4.0.jar",
+          "url": "shape_shifter_curse-1.10.4.0.jar",
+          "size": 3770437,
+          "sha512": "3f3ca85e5fc99fba435c60d8d1285c5859fcc03ba42aec340e1db188c7cca6d47c95fcb4dc261317fd62d57fbf07e450067631466c7667d2195bb0862413ac82",
+          "sha256": "4f737d60a6e38935ab53b0e7ca4d7147abe6ff26e12c8f898be2023f7c48adb0",
+          "sha1": "ab992579b380a3e75b63bbad17cc980bc80bb919",
+          "md5": "e365ced6598866f413b76a65921612ed"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 21,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "software.bernie.geckolib",
+          "module": "geckolib-neoforge-1.21.1",
+          "version": {
+            "requires": "4.8.4"
+          }
+        },
+        {
+          "group": "top.theillusivec4.curios",
+          "module": "curios-neoforge",
+          "version": {
+            "requires": "9.5.1+1.21.1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "shape_shifter_curse-1.10.4.0.jar",
+          "url": "shape_shifter_curse-1.10.4.0.jar",
+          "size": 3770437,
+          "sha512": "3f3ca85e5fc99fba435c60d8d1285c5859fcc03ba42aec340e1db188c7cca6d47c95fcb4dc261317fd62d57fbf07e450067631466c7667d2195bb0862413ac82",
+          "sha256": "4f737d60a6e38935ab53b0e7ca4d7147abe6ff26e12c8f898be2023f7c48adb0",
+          "sha1": "ab992579b380a3e75b63bbad17cc980bc80bb919",
+          "md5": "e365ced6598866f413b76a65921612ed"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "shape_shifter_curse-1.10.4.0-sources.jar",
+          "url": "shape_shifter_curse-1.10.4.0-sources.jar",
+          "size": 3022572,
+          "sha512": "301b8f838ae09fdaca82f432a5e68d2377309fd731398d5a014d0f38c4f7394175f87d91de8cd2b030df599d8afc3c97fd0a1d826d87ded87188ea6a6e8f730f",
+          "sha256": "07d500bf62c89d22ac6867da1149511aec322c76d7531468c72b2db38e7bab07",
+          "sha1": "fbecf5f6b49c48fbcae177f566c7e8409a87c6c7",
+          "md5": "1216dd5e8282c4db97d5a583bac4f044"
+        }
+      ]
+    }
+  ]
+}
